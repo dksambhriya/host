@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power BI Drill-Through — Sales Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root,[data-theme="light"]{
+  --color-bg:#f7f6f2;--color-surface:#f9f8f5;--color-surface-2:#fff;
+  --color-surface-offset:#f0ece7;--color-border:#dcd9d5;
+  --color-text:#28251d;--color-text-muted:#7a7974;--color-text-faint:#bab9b4;
+  --color-primary:#01696f;--color-primary-hover:#0c4e54;--color-primary-light:#cedcd8;
+  --color-orange:#da7101;--color-gold:#d19900;--color-blue:#006494;--color-purple:#7a39bb;
+  --color-success:#437a22;--color-error:#a12c7b;
+  --shadow-sm:0 1px 2px rgba(40,37,29,0.06);--shadow-md:0 4px 12px rgba(40,37,29,0.09);--shadow-lg:0 12px 32px rgba(40,37,29,0.13);
+  --radius-sm:0.375rem;--radius-md:0.5rem;--radius-lg:0.75rem;--radius-xl:1rem;
+  --font-body:'Inter',sans-serif;--font-display:'Plus Jakarta Sans',sans-serif;
+  --text-xs:clamp(0.75rem,0.7rem + 0.25vw,0.875rem);
+  --text-sm:clamp(0.875rem,0.8rem + 0.35vw,1rem);
+  --text-base:clamp(1rem,0.95rem + 0.25vw,1.125rem);
+  --text-lg:clamp(1.125rem,1rem + 0.75vw,1.5rem);
+  --text-xl:clamp(1.5rem,1.2rem + 1.25vw,2.25rem);
+  --space-1:0.25rem;--space-2:0.5rem;--space-3:0.75rem;--space-4:1rem;
+  --space-6:1.5rem;--space-8:2rem;--space-10:2.5rem;--space-12:3rem;
+}
+[data-theme="dark"]{
+  --color-bg:#171614;--color-surface:#1c1b19;--color-surface-2:#201f1d;
+  --color-surface-offset:#22211f;--color-border:#393836;
+  --color-text:#cdccca;--color-text-muted:#797876;--color-text-faint:#5a5957;
+  --color-primary:#4f98a3;--color-primary-hover:#227f8b;--color-primary-light:#313b3b;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased;scroll-behavior:smooth}
+body{font-family:var(--font-body);font-size:var(--text-base);color:var(--color-text);background:var(--color-bg);min-height:100dvh}
+
+/* LAYOUT */
+.app{display:grid;grid-template-rows:auto 1fr;min-height:100dvh}
+.topbar{background:var(--color-surface);border-bottom:1px solid var(--color-border);padding:var(--space-3) var(--space-8);display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow-sm);position:sticky;top:0;z-index:100}
+.brand{display:flex;align-items:center;gap:var(--space-3)}
+.brand-logo{width:32px;height:32px}
+.brand-name{font-family:var(--font-display);font-weight:700;font-size:var(--text-sm);color:var(--color-text)}
+.brand-sub{font-size:var(--text-xs);color:var(--color-text-muted)}
+.topbar-right{display:flex;align-items:center;gap:var(--space-4)}
+.theme-toggle{background:none;border:1px solid var(--color-border);border-radius:var(--radius-full);padding:var(--space-1) var(--space-2);cursor:pointer;color:var(--color-text-muted);transition:all 180ms ease;display:flex;align-items:center;gap:var(--space-1);font-size:var(--text-xs)}
+.theme-toggle:hover{border-color:var(--color-primary);color:var(--color-primary)}
+.content{padding:var(--space-8);max-width:1280px;margin:0 auto;width:100%}
+
+/* BREADCRUMB */
+.breadcrumb{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-6);font-size:var(--text-sm);color:var(--color-text-muted)}
+.breadcrumb-item{cursor:pointer;transition:color 180ms ease;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm)}
+.breadcrumb-item:hover,.breadcrumb-item.active{color:var(--color-primary)}
+.breadcrumb-item.active{font-weight:600;cursor:default}
+.breadcrumb-sep{color:var(--color-text-faint)}
+
+/* LEVEL INDICATOR */
+.level-badge{display:inline-flex;align-items:center;gap:var(--space-2);background:var(--color-primary-light);color:var(--color-primary);padding:var(--space-1) var(--space-3);border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:600;margin-bottom:var(--space-4)}
+
+/* SLICER */
+.toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-6)}
+.slicer-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4);box-shadow:var(--shadow-sm);min-width:280px;max-width:460px;flex:1}
+.slicer-label{display:block;font-size:var(--text-xs);font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--color-text-muted);margin-bottom:var(--space-2)}
+.slicer-row{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}
+.slicer-select{flex:1;min-width:180px;background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0.75rem 0.9rem;color:var(--color-text);font-size:var(--text-sm)}
+.slicer-note{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:var(--space-2)}
+.slicer-chip{display:inline-flex;align-items:center;gap:var(--space-2);padding:0.5rem 0.8rem;border-radius:var(--radius-full);background:var(--color-surface-offset);color:var(--color-text-muted);font-size:var(--text-xs);font-weight:600}
+.slicer-chip strong{color:var(--color-primary)}
+.clear-btn{background:var(--color-surface-offset);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0.72rem 0.95rem;font-size:var(--text-xs);font-weight:700;color:var(--color-text-muted);cursor:pointer}
+.clear-btn:hover{color:var(--color-primary);border-color:var(--color-primary)}
+.insight-banner{background:var(--color-surface);border:1px dashed var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4) var(--space-6);margin-bottom:var(--space-6);color:var(--color-text-muted);font-size:var(--text-sm)}
+.insight-banner strong{color:var(--color-primary)}
+
+/* KPI CARDS */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--space-4);margin-bottom:var(--space-8)}
+.kpi-card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-4) var(--space-6);box-shadow:var(--shadow-sm);transition:box-shadow 180ms ease}
+.kpi-card:hover{box-shadow:var(--shadow-md)}
+.kpi-label{font-size:var(--text-xs);color:var(--color-text-muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:var(--space-2)}
+.kpi-value{font-family:var(--font-display);font-weight:700;font-size:var(--text-xl);color:var(--color-text)}
+.kpi-sub{font-size:var(--text-xs);color:var(--color-text-muted);margin-top:var(--space-1)}
+
+/* PAGE SECTIONS */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--space-4)}
+.section-title{font-family:var(--font-display);font-weight:700;font-size:var(--text-lg);color:var(--color-text)}
+.section-hint{font-size:var(--text-xs);color:var(--color-text-muted);display:flex;align-items:center;gap:var(--space-1)}
+
+/* MAIN GRID */
+.main-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-6);margin-bottom:var(--space-6)}
+.card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);padding:var(--space-6);box-shadow:var(--shadow-sm)}
+.card-full{grid-column:1/-1}
+
+/* TABLE */
+.drill-table{width:100%;border-collapse:collapse;font-size:var(--text-sm)}
+.drill-table th{text-align:left;padding:var(--space-2) var(--space-4);font-size:var(--text-xs);font-weight:600;text-transform:uppercase;letter-spacing:0.07em;color:var(--color-text-muted);border-bottom:2px solid var(--color-border)}
+.drill-table td{padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--color-border);vertical-align:middle}
+.drill-table tr:last-child td{border-bottom:none}
+.drill-table tr.drillable{cursor:pointer;transition:background 150ms ease}
+.drill-table tr.drillable:hover{background:var(--color-surface-offset)}
+.drill-table tr.drillable:hover .drill-name{color:var(--color-primary)}
+.drill-name{font-weight:600;display:flex;align-items:center;gap:var(--space-2)}
+.drill-icon{opacity:0;transition:opacity 150ms,transform 150ms;color:var(--color-primary)}
+tr.drillable:hover .drill-icon{opacity:1;transform:translateX(2px)}
+.sales-bar-wrap{display:flex;align-items:center;gap:var(--space-3)}
+.sales-bar{height:6px;border-radius:var(--radius-full);background:var(--color-primary);transition:width 0.6s cubic-bezier(0.34,1.56,0.64,1)}
+.sales-num{font-variant-numeric:tabular-nums;color:var(--color-text-muted);font-size:var(--text-xs);min-width:60px;text-align:right}
+.badge{display:inline-block;padding:2px var(--space-2);border-radius:var(--radius-full);font-size:var(--text-xs);font-weight:600}
+.badge-electronics{background:#e3f0f7;color:var(--color-blue)}
+.badge-accessories{background:#e7f5ec;color:var(--color-success)}
+.badge-furniture{background:#fdf0e6;color:var(--color-orange)}
+.badge-office{background:#f0ecfa;color:var(--color-purple)}
+[data-theme="dark"] .badge-electronics{background:#243340;color:#5591c7}
+[data-theme="dark"] .badge-accessories{background:#253323;color:#6daa45}
+[data-theme="dark"] .badge-furniture{background:#332a1e;color:#fdab43}
+[data-theme="dark"] .badge-office{background:#2d2640;color:#a86fdf}
+
+/* CHART */
+.chart-wrap{position:relative;height:280px}
+
+/* PAGE MANAGEMENT */
+.page{display:none}
+.page.active{display:block}
+
+/* BACK BUTTON */
+.back-btn{display:flex;align-items:center;gap:var(--space-2);background:none;border:1px solid var(--color-border);border-radius:var(--radius-md);padding:var(--space-2) var(--space-4);font-size:var(--text-sm);font-weight:600;color:var(--color-text-muted);cursor:pointer;transition:all 180ms ease;margin-bottom:var(--space-6)}
+.back-btn:hover{border-color:var(--color-primary);color:var(--color-primary);background:var(--color-primary-light)}
+.back-btn svg{transition:transform 180ms ease}
+.back-btn:hover svg{transform:translateX(-3px)}
+
+/* DETAILED PAGE */
+.region-hero{background:linear-gradient(135deg,var(--color-primary),var(--color-primary-hover));color:#fff;border-radius:var(--radius-xl);padding:var(--space-8);margin-bottom:var(--space-8);position:relative;overflow:hidden}
+.region-hero::after{content:'';position:absolute;top:-40px;right:-40px;width:200px;height:200px;border-radius:50%;background:rgba(255,255,255,0.06)}
+.region-hero h2{font-family:var(--font-display);font-size:var(--text-xl);font-weight:700;margin-bottom:var(--space-2)}
+.region-hero p{opacity:0.8;font-size:var(--text-sm)}
+.region-hero .hero-kpis{display:flex;gap:var(--space-8);margin-top:var(--space-6)}
+.hero-kpi-val{font-family:var(--font-display);font-weight:700;font-size:var(--text-xl)}
+.hero-kpi-lab{font-size:var(--text-xs);opacity:0.75;margin-top:2px}
+
+/* DRILL-THROUGH LABEL */
+.drill-through-tag{display:inline-flex;align-items:center;gap:var(--space-1);background:var(--color-gold);color:#fff;padding:var(--space-1) var(--space-2);border-radius:var(--radius-sm);font-size:var(--text-xs);font-weight:700;margin-bottom:var(--space-3)}
+
+/* SELECTED PRODUCT */
+.product-focus{background:var(--color-surface);border:2px solid var(--color-primary);border-radius:var(--radius-lg);padding:var(--space-4) var(--space-6);margin-bottom:var(--space-6);display:flex;align-items:center;gap:var(--space-4)}
+.product-focus-label{font-size:var(--text-xs);color:var(--color-text-muted);margin-bottom:var(--space-1)}
+.product-focus-name{font-family:var(--font-display);font-weight:700;font-size:var(--text-lg);color:var(--color-primary)}
+
+@media (max-width:768px){
+  .content{padding:var(--space-4)}
+  .main-grid{grid-template-columns:1fr}
+  .card-full{grid-column:unset}
+  .region-hero .hero-kpis{flex-direction:column;gap:var(--space-4)}
+  .topbar{padding:var(--space-3) var(--space-4)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-label="Sales BI Logo">
+      <rect width="32" height="32" rx="8" fill="#01696f"/>
+      <rect x="6" y="18" width="4" height="8" rx="1" fill="#cedcd8"/>
+      <rect x="12" y="12" width="4" height="14" rx="1" fill="white"/>
+      <rect x="18" y="8" width="4" height="18" rx="1" fill="#cedcd8"/>
+      <rect x="24" y="14" width="4" height="12" rx="1" fill="white" opacity="0.7"/>
+    </svg>
+    <div>
+      <div class="brand-name">Sales BI Report</div>
+      <div class="brand-sub">Drill-Through Demo — Sales_Dataset-2.xlsx</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2"/></svg>
+      Theme
+    </button>
+  </div>
+</header>
+
+<main class="content">
+
+<!-- ============ PAGE 1: OVERVIEW (Country Level) ============ -->
+<div class="page active" id="page-overview">
+  <div class="breadcrumb">
+    <span class="breadcrumb-item active">🌍 Country</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Region</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Category</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Product Detail</span>
+  </div>
+
+  <div class="level-badge">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+    Level 1 — Country Overview
+  </div>
+
+  <div class="section-header">
+    <div>
+      <h1 style="font-family:var(--font-display);font-weight:700;font-size:var(--text-xl);margin-bottom:var(--space-1)">Sales Overview</h1>
+      <p style="color:var(--color-text-muted);font-size:var(--text-sm)">250 total orders · All years · Click any country to drill-through to Regions</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="slicer-card">
+      <label class="slicer-label" for="category-slicer">Product Category Slicer</label>
+      <div class="slicer-row">
+        <select id="category-slicer" class="slicer-select" onchange="applyCategorySlicer(this.value)">
+          <option value="All">All Categories</option>
+          <option value="Electronics">Electronics</option>
+          <option value="Accessories">Accessories</option>
+          <option value="Furniture">Furniture</option>
+          <option value="Office">Office</option>
+        </select>
+        <button class="clear-btn" onclick="applyCategorySlicer('All')">Reset</button>
+      </div>
+      <div class="slicer-note">Observe: slicer filter stays active while you drill down from Country to Region to Category to Product Detail.</div>
+    </div>
+    <div class="slicer-chip">Active filter: <strong id="active-slicer-label">All Categories</strong></div>
+  </div>
+
+  <div class="insight-banner" id="slicer-insight">No slicer applied. Drill-down hierarchy is showing complete sales across all categories.</div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Sales</div>
+      <div class="kpi-value">₹23.02L</div>
+      <div class="kpi-sub">Across all countries</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value">250</div>
+      <div class="kpi-sub">All time</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Countries</div>
+      <div class="kpi-value">2</div>
+      <div class="kpi-sub">India · Dubai</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Top Region</div>
+      <div class="kpi-value">West</div>
+      <div class="kpi-sub">₹6.26L sales</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card card-full">
+      <div class="section-header">
+        <span class="section-title">Country-wise Sales</span>
+        <span class="section-hint">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Click a row to drill-through
+        </span>
+      </div>
+      <table class="drill-table">
+        <thead><tr>
+          <th>Country</th>
+          <th>Total Sales</th>
+          <th>Orders</th>
+          <th>Sales Distribution</th>
+        </tr></thead>
+        <tbody>
+          <tr class="drillable" onclick="goToRegion('India')">
+            <td><span class="drill-name">🇮🇳 India <svg class="drill-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span></td>
+            <td style="font-variant-numeric:tabular-nums;font-weight:600">₹23,00,843</td>
+            <td style="color:var(--color-text-muted)">246</td>
+            <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:100%"></div><span class="sales-num">99.9%</span></div></td>
+          </tr>
+          <tr class="drillable" onclick="goToRegion('Dubai')">
+            <td><span class="drill-name">🇦🇪 Dubai <svg class="drill-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span></td>
+            <td style="font-variant-numeric:tabular-nums;font-weight:600">₹1,175</td>
+            <td style="color:var(--color-text-muted)">4</td>
+            <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:1%;background:var(--color-orange)"></div><span class="sales-num">0.1%</span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-header"><span class="section-title">Sales by Country</span></div>
+      <div class="chart-wrap"><canvas id="chart-country"></canvas></div>
+    </div>
+
+    <div class="card">
+      <div class="section-header"><span class="section-title">Category Distribution</span></div>
+      <div class="chart-wrap"><canvas id="chart-category-overview"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAGE 2: REGION LEVEL ============ -->
+<div class="page" id="page-region">
+  <button class="back-btn" onclick="goBack('overview')">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+    Back to Country Overview
+  </button>
+  <div class="breadcrumb">
+    <span class="breadcrumb-item" onclick="goBack('overview')">🌍 Country</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item active" id="bc-country">India</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Region</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Category</span>
+  </div>
+
+  <div class="level-badge">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+    Level 2 — Region Breakdown
+  </div>
+
+  <div id="region-hero-block"></div>
+
+  <div class="main-grid">
+    <div class="card card-full">
+      <div class="section-header">
+        <span class="section-title" id="region-table-title">Region-wise Sales</span>
+        <span class="section-hint">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Click a region to drill-through to Categories
+        </span>
+      </div>
+      <table class="drill-table" id="region-table"><thead><tr></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Sales by Region</span></div>
+      <div class="chart-wrap"><canvas id="chart-region"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Category Split</span></div>
+      <div class="chart-wrap"><canvas id="chart-region-cat"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAGE 3: CATEGORY LEVEL ============ -->
+<div class="page" id="page-category">
+  <button class="back-btn" id="cat-back-btn" onclick="">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+    Back to Regions
+  </button>
+  <div class="breadcrumb">
+    <span class="breadcrumb-item" onclick="goBack('overview')">🌍 Country</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" id="bc-country2" onclick="goBack('region')">India</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item active" id="bc-region">North</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" style="opacity:0.4">Product Detail</span>
+  </div>
+
+  <div class="level-badge">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+    Level 3 — Category Analysis
+  </div>
+
+  <div id="cat-hero-block"></div>
+
+  <div class="main-grid">
+    <div class="card card-full">
+      <div class="section-header">
+        <span class="section-title" id="cat-table-title">Category-wise Sales</span>
+        <span class="section-hint">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          Click a category to drill-through to Products
+        </span>
+      </div>
+      <table class="drill-table" id="cat-table"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Sales by Category</span></div>
+      <div class="chart-wrap"><canvas id="chart-cat"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Category Breakdown</span></div>
+      <div class="chart-wrap"><canvas id="chart-cat-donut"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAGE 4: DRILL-THROUGH DETAIL ============ -->
+<div class="page" id="page-detail">
+  <button class="back-btn" id="detail-back-btn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+    Back to Categories
+  </button>
+  <div class="breadcrumb">
+    <span class="breadcrumb-item" onclick="goBack('overview')">🌍 Country</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" id="bc-country3">India</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item" id="bc-region2">North</span>
+    <span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-item active" id="bc-category">Electronics</span>
+  </div>
+  <div class="drill-through-tag">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+    DRILL-THROUGH PAGE
+  </div>
+
+  <div id="detail-hero-block"></div>
+  <div id="detail-product-focus"></div>
+
+  <div class="main-grid">
+    <div class="card card-full">
+      <div class="section-header">
+        <span class="section-title" id="detail-table-title">Product-wise Sales</span>
+      </div>
+      <table class="drill-table" id="detail-table"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Product Comparison</span></div>
+      <div class="chart-wrap"><canvas id="chart-detail"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><span class="section-title">Order Distribution</span></div>
+      <div class="chart-wrap"><canvas id="chart-detail-pie"></canvas></div>
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+// ============ DATA ============
+const DATA = {
+  country: [
+    {name:'India', sales:2300843, orders:246, emoji:'🇮🇳'},
+    {name:'Dubai', sales:1175, orders:4, emoji:'🇦🇪'}
+  ],
+  region: {
+    India: [
+      {region:'West', sales:625797, orders:63},
+      {region:'South', sales:589540, orders:64},
+      {region:'North', sales:550494, orders:62},
+      {region:'East', sales:535012, orders:57}
+    ],
+    Dubai: [
+      {region:'South', sales:725, orders:2},
+      {region:'North', sales:350, orders:1},
+      {region:'East', sales:100, orders:1}
+    ]
+  },
+  category: {
+    'India-West':   [{cat:'Electronics',sales:234082,orders:21},{cat:'Accessories',sales:223927,orders:24},{cat:'Furniture',sales:115862,orders:10},{cat:'Office',sales:51926,orders:8}],
+    'India-South':  [{cat:'Electronics',sales:214940,orders:23},{cat:'Furniture',sales:176594,orders:17},{cat:'Office',sales:103693,orders:11},{cat:'Accessories',sales:94313,orders:13}],
+    'India-North':  [{cat:'Accessories',sales:223314,orders:24},{cat:'Electronics',sales:166229,orders:17},{cat:'Furniture',sales:90822,orders:9},{cat:'Office',sales:70129,orders:12}],
+    'India-East':   [{cat:'Accessories',sales:207000,orders:22},{cat:'Electronics',sales:193029,orders:23},{cat:'Office',sales:77472,orders:8},{cat:'Furniture',sales:57511,orders:4}],
+    'Dubai-South':  [{cat:'Electronics',sales:650,orders:1},{cat:'Accessories',sales:75,orders:1}],
+    'Dubai-North':  [{cat:'Accessories',sales:350,orders:1}],
+    'Dubai-East':   [{cat:'Accessories',sales:100,orders:1}]
+  },
+  products: {
+    'India-West-Electronics':   [{product:'Laptop',sales:72000,orders:6},{product:'Phone',sales:68000,orders:8},{product:'Tablet',sales:54082,orders:7}],
+    'India-West-Accessories':   [{product:'Keyboard',sales:82000,orders:10},{product:'Mouse',sales:78000,orders:8},{product:'Monitor',sales:63927,orders:6}],
+    'India-West-Furniture':     [{product:'Chair',sales:60000,orders:5},{product:'Desk',sales:55862,orders:5}],
+    'India-West-Office':        [{product:'Printer',sales:51926,orders:8}],
+    'India-South-Electronics':  [{product:'Laptop',sales:80000,orders:9},{product:'Phone',sales:74000,orders:7},{product:'Tablet',sales:60940,orders:7}],
+    'India-South-Furniture':    [{product:'Chair',sales:90000,orders:9},{product:'Desk',sales:86594,orders:8}],
+    'India-South-Office':       [{product:'Printer',sales:103693,orders:11}],
+    'India-South-Accessories':  [{product:'Keyboard',sales:50000,orders:7},{product:'Monitor',sales:44313,orders:6}],
+    'India-North-Accessories':  [{product:'Keyboard',sales:110758,orders:12},{product:'Mouse',sales:81433,orders:9},{product:'Monitor',sales:31123,orders:3}],
+    'India-North-Electronics':  [{product:'Phone',sales:69339,orders:6},{product:'Tablet',sales:68991,orders:7},{product:'Laptop',sales:27899,orders:4}],
+    'India-North-Furniture':    [{product:'Chair',sales:60000,orders:6},{product:'Desk',sales:30822,orders:3}],
+    'India-North-Office':       [{product:'Printer',sales:70129,orders:12}],
+    'India-East-Accessories':   [{product:'Keyboard',sales:83239,orders:7},{product:'Monitor',sales:81376,orders:9},{product:'Mouse',sales:42385,orders:6}],
+    'India-East-Electronics':   [{product:'Phone',sales:64203,orders:7},{product:'Tablet',sales:67915,orders:8},{product:'Laptop',sales:60911,orders:8}],
+    'India-East-Office':        [{product:'Printer',sales:77472,orders:8}],
+    'India-East-Furniture':     [{product:'Chair',sales:57511,orders:4}],
+    'Dubai-South-Electronics':  [{product:'Tablet',sales:650,orders:1}],
+    'Dubai-South-Accessories':  [{product:'Keyboard',sales:75,orders:1}],
+    'Dubai-North-Accessories':  [{product:'Monitor',sales:350,orders:1}],
+    'Dubai-East-Accessories':   [{product:'Keyboard',sales:100,orders:1}]
+  }
+};
+
+// ============ STATE ============
+let state = {country:null, region:null, category:null, slicer:'All'};
+
+// ============ CHARTS ============
+let charts = {};
+
+function destroyChart(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+const COLORS = ['#01696f','#da7101','#006494','#7a39bb','#437a22','#d19900'];
+const DCOLORS = ['#4f98a3','#fdab43','#5591c7','#a86fdf','#6daa45','#e8af34'];
+
+function isDark(){ return document.documentElement.getAttribute('data-theme')==='dark'; }
+
+function mkBar(id, labels, data, color){
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type:'bar',
+    data:{labels, datasets:[{data, backgroundColor: isDark()?'rgba(79,152,163,0.8)':color||'rgba(1,105,111,0.8)', borderRadius:6, borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:isDark()?'#797876':'#7a7974',font:{size:11}}},y:{grid:{color:isDark()?'rgba(255,255,255,0.05)':'rgba(0,0,0,0.05)'},ticks:{color:isDark()?'#797876':'#7a7974',font:{size:11},callback:v=>'₹'+Math.round(v/1000)+'K'}}}}
+  });
+}
+
+function mkDoughnut(id, labels, data){
+  destroyChart(id);
+  const ctx = document.getElementById(id);
+  if(!ctx) return;
+  const cols = isDark()?DCOLORS:COLORS;
+  charts[id] = new Chart(ctx, {
+    type:'doughnut',
+    data:{labels, datasets:[{data, backgroundColor:cols.slice(0,data.length), borderWidth:0, hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{position:'bottom',labels:{color:isDark()?'#797876':'#7a7974',font:{size:11},padding:12,usePointStyle:true}}}}
+  });
+}
+
+function fmt(n){ return '₹'+n.toLocaleString('en-IN'); }
+
+function getSlicerCategories(){
+  return state.slicer === 'All' ? null : [state.slicer];
+}
+
+function filterCategoryRows(rows){
+  const allowed = getSlicerCategories();
+  if(!allowed) return rows;
+  return rows.filter(r => allowed.includes(r.cat));
+}
+
+function aggregateRegionsBySlicer(country){
+  const regions = DATA.region[country] || [];
+  const allowed = getSlicerCategories();
+  if(!allowed){
+    return regions.map(r => ({...r}));
+  }
+  return regions
+    .map(r => {
+      const cats = (DATA.category[`${country}-${r.region}`] || []).filter(c => allowed.includes(c.cat));
+      return {
+        region: r.region,
+        sales: cats.reduce((a,c)=>a+c.sales,0),
+        orders: cats.reduce((a,c)=>a+c.orders,0)
+      };
+    })
+    .filter(r => r.sales > 0);
+}
+
+function aggregateCountriesBySlicer(){
+  const allowed = getSlicerCategories();
+  if(!allowed){
+    return DATA.country.map(c => ({name:c.name, sales:c.sales, orders:c.orders, emoji:c.emoji}));
+  }
+  return DATA.country
+    .map(c => {
+      const regs = aggregateRegionsBySlicer(c.name);
+      return {
+        name: c.name,
+        emoji: c.emoji,
+        sales: regs.reduce((a,r)=>a+r.sales,0),
+        orders: regs.reduce((a,r)=>a+r.orders,0)
+      };
+    })
+    .filter(c => c.sales > 0);
+}
+
+function updateSlicerUI(){
+  const label = state.slicer === 'All' ? 'All Categories' : state.slicer;
+  const labelEl = document.getElementById('active-slicer-label');
+  const selectEl = document.getElementById('category-slicer');
+  const insight = document.getElementById('slicer-insight');
+  if(labelEl) labelEl.textContent = label;
+  if(selectEl) selectEl.value = state.slicer;
+  if(insight){
+    insight.innerHTML = state.slicer === 'All'
+      ? 'No slicer applied. Drill-down hierarchy is showing complete sales across all categories.'
+      : `<strong>${state.slicer}</strong> selected. Every level in the hierarchy now recalculates using only this category, so countries, regions, and product detail all update together.`;
+  }
+}
+
+function applyCategorySlicer(category){
+  state.slicer = category;
+  updateSlicerUI();
+  const activePage = document.querySelector('.page.active')?.id;
+  if(activePage === 'page-region' && state.country){
+    goToRegion(state.country);
+  } else if(activePage === 'page-category' && state.country && state.region){
+    goToCategory(state.country, state.region);
+  } else if(activePage === 'page-detail' && state.country && state.region && state.category){
+    if(state.slicer !== 'All' && state.category !== state.slicer){
+      goToCategory(state.country, state.region);
+    } else {
+      goToDetail(state.country, state.region, state.category);
+    }
+  } else {
+    rebuildOverviewCharts();
+  }
+}
+
+// ============ PAGE NAVIGATION ============
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function goBack(page){
+  if(page==='overview'){ showPage('overview'); rebuildOverviewCharts(); }
+  else if(page==='region'){ goToRegion(state.country); }
+}
+
+// ============ OVERVIEW CHARTS ============
+function rebuildOverviewCharts(){
+  updateSlicerUI();
+  const countries = aggregateCountriesBySlicer();
+  const totalSales = countries.reduce((a,c)=>a+c.sales,0);
+  const totalOrders = countries.reduce((a,c)=>a+c.orders,0);
+  const topCountry = countries.slice().sort((a,b)=>b.sales-a.sales)[0] || null;
+  const countryRows = countries.map(c => {
+    const share = totalSales ? Math.max(1, Math.round(c.sales/totalSales*100)) : 0;
+    return `<tr class="drillable" onclick="goToRegion('${c.name}')">
+      <td><span class="drill-name">${c.emoji} ${c.name} <svg class="drill-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span></td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(c.sales)}</td>
+      <td style="color:var(--color-text-muted)">${c.orders}</td>
+      <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:${share}%${c.name==='Dubai'?' ;background:var(--color-orange)':''}"></div><span class="sales-num">${share}%</span></div></td>
+    </tr>`;
+  }).join('');
+  document.querySelector('#page-overview .drill-table tbody').innerHTML = countryRows || '<tr><td colspan="4" style="padding:var(--space-4);color:var(--color-text-muted)">No data for the selected category.</td></tr>';
+
+  document.querySelector('#page-overview h1 + p').textContent = `${totalOrders} total orders · ${state.slicer==='All'?'All categories':state.slicer+' only'} · Click any country to drill-through to Regions`;
+  const kpis = document.querySelectorAll('#page-overview .kpi-card');
+  if(kpis.length >= 4){
+    kpis[0].querySelector('.kpi-value').textContent = fmt(totalSales);
+    kpis[0].querySelector('.kpi-sub').textContent = state.slicer==='All' ? 'Across all countries' : `${state.slicer} only`;
+    kpis[1].querySelector('.kpi-value').textContent = totalOrders;
+    kpis[1].querySelector('.kpi-sub').textContent = state.slicer==='All' ? 'All time' : 'Filtered by slicer';
+    kpis[2].querySelector('.kpi-value').textContent = countries.length;
+    kpis[2].querySelector('.kpi-sub').textContent = countries.map(c=>c.name).join(' · ') || 'No country visible';
+    kpis[3].querySelector('.kpi-value').textContent = topCountry ? topCountry.name : '—';
+    kpis[3].querySelector('.kpi-sub').textContent = topCountry ? `${fmt(topCountry.sales)} sales` : 'No sales';
+  }
+
+  const categoryTotals = ['Electronics','Accessories','Furniture','Office'].map(cat => ({
+    cat,
+    sales: DATA.country.reduce((sum,country) => sum + ((DATA.region[country.name] || []).reduce((regionSum,r) => {
+      const row = (DATA.category[`${country.name}-${r.region}`] || []).find(x => x.cat === cat);
+      return regionSum + (row ? row.sales : 0);
+    }, 0)), 0)
+  })).filter(x => state.slicer === 'All' || x.cat === state.slicer).filter(x => x.sales > 0);
+
+  setTimeout(()=>{
+    mkBar('chart-country', countries.map(c=>c.name), countries.map(c=>c.sales));
+    mkDoughnut('chart-category-overview', categoryTotals.map(c=>c.cat), categoryTotals.map(c=>c.sales));
+  },50);
+}
+
+// ============ LEVEL 2: REGION ============
+function goToRegion(country){
+  state.country = country;
+  state.region = null;
+  state.category = null;
+  updateSlicerUI();
+  document.getElementById('bc-country').textContent = country;
+
+  const rows = aggregateRegionsBySlicer(country);
+  const total = rows.reduce((a,r)=>a+r.sales,0);
+  const flag = country==='India'?'🇮🇳':'🇦🇪';
+
+  // Hero
+  document.getElementById('region-hero-block').innerHTML = `
+    <div class="region-hero">
+      <h2>${flag} ${country} — Regional Sales</h2>
+      <p>${rows.length} Regions · ${state.slicer==='All'?'All categories visible':state.slicer+' slicer applied'} · Drill-through to see Category breakdown per region</p>
+      <div class="hero-kpis">
+        <div><div class="hero-kpi-val">${fmt(total)}</div><div class="hero-kpi-lab">Total Sales</div></div>
+        <div><div class="hero-kpi-val">${rows.reduce((a,r)=>a+r.orders,0)}</div><div class="hero-kpi-lab">Orders</div></div>
+        <div><div class="hero-kpi-val">${rows[0]?.region||'—'}</div><div class="hero-kpi-lab">Top Region</div></div>
+      </div>
+    </div>`;
+
+  // Table
+  const tbody = document.querySelector('#region-table tbody');
+  if(!rows.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="padding:var(--space-4);color:var(--color-text-muted)">No regions match the selected category slicer.</td></tr>';
+  } else tbody.innerHTML = rows.map(r=>`
+    <tr class="drillable" onclick="goToCategory('${country}','${r.region}')">
+      <td><span class="drill-name">📍 ${r.region} <svg class="drill-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span></td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(r.sales)}</td>
+      <td style="color:var(--color-text-muted)">${r.orders}</td>
+      <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:${Math.round(r.sales/total*100)}%"></div><span class="sales-num">${Math.round(r.sales/total*100)}%</span></div></td>
+    </tr>`).join('');
+
+  document.querySelector('#region-table thead tr').innerHTML = '<th>Region</th><th>Total Sales</th><th>Orders</th><th>% of Country</th>';
+
+  showPage('region');
+  setTimeout(()=>{
+    mkBar('chart-region', rows.map(r=>r.region), rows.map(r=>r.sales));
+    mkDoughnut('chart-region-cat', rows.map(r=>r.region), rows.map(r=>r.sales));
+  },80);
+}
+
+// ============ LEVEL 3: CATEGORY ============
+function goToCategory(country, region){
+  state.country = country;
+  state.region = region;
+  document.getElementById('bc-country2').textContent = country;
+  document.getElementById('bc-region').textContent = region;
+  document.getElementById('cat-back-btn').onclick = ()=>goToRegion(country);
+
+  const key = country+'-'+region;
+  const cats = filterCategoryRows(DATA.category[key] || []);
+  const total = cats.reduce((a,c)=>a+c.sales,0);
+  const regionData = DATA.region[country]?.find(r=>r.region===region);
+
+  document.getElementById('cat-hero-block').innerHTML = `
+    <div class="region-hero">
+      <h2>📍 ${region} Region — Category Breakdown</h2>
+      <p>${country} · ${cats.length} Categories · ${state.slicer==='All'?'Showing all categories':state.slicer+' slicer keeps only matching category'} · Click a category to see product details</p>
+      <div class="hero-kpis">
+        <div><div class="hero-kpi-val">${fmt(total)}</div><div class="hero-kpi-lab">Total Sales</div></div>
+        <div><div class="hero-kpi-val">${regionData?.orders||0}</div><div class="hero-kpi-lab">Orders</div></div>
+        <div><div class="hero-kpi-val">${cats[0]?.cat}</div><div class="hero-kpi-lab">Top Category</div></div>
+      </div>
+    </div>`;
+
+  const tbody = document.querySelector('#cat-table tbody');
+  const catBadge = c=>(`<span class="badge badge-${c.toLowerCase()}">${c}</span>`);
+  if(!cats.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="padding:var(--space-4);color:var(--color-text-muted)">No categories available for the selected slicer in this region.</td></tr>';
+  } else tbody.innerHTML = cats.map(c=>`
+    <tr class="drillable" onclick="goToDetail('${country}','${region}','${c.cat}')">
+      <td><span class="drill-name">${catBadge(c.cat)} <svg class="drill-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></span></td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(c.sales)}</td>
+      <td style="color:var(--color-text-muted)">${c.orders}</td>
+      <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:${Math.round(c.sales/total*100)}%"></div><span class="sales-num">${Math.round(c.sales/total*100)}%</span></div></td>
+    </tr>`).join('');
+  document.querySelector('#cat-table thead').innerHTML = '<tr><th>Category</th><th>Total Sales</th><th>Orders</th><th>% of Region</th></tr>';
+
+  showPage('category');
+  setTimeout(()=>{
+    mkBar('chart-cat', cats.map(c=>c.cat), cats.map(c=>c.sales));
+    mkDoughnut('chart-cat-donut', cats.map(c=>c.cat), cats.map(c=>c.sales));
+  },80);
+}
+
+// ============ LEVEL 4: DRILL-THROUGH DETAIL ============
+function goToDetail(country, region, category){
+  state.country = country; state.region = region; state.category = category;
+  updateSlicerUI();
+  document.getElementById('bc-country3').textContent = country;
+  document.getElementById('bc-region2').textContent = region;
+  document.getElementById('bc-category').textContent = category;
+  document.getElementById('detail-back-btn').onclick = ()=>goToCategory(country,region);
+
+  const key = country+'-'+region+'-'+category;
+  const prods = DATA.products[key] || [];
+  const total = prods.reduce((a,p)=>a+p.sales,0);
+
+  document.getElementById('detail-hero-block').innerHTML = `
+    <div class="region-hero">
+      <h2>🔍 ${category} — Product Detail</h2>
+      <p>${country} · ${region} Region · ${state.slicer==='All'?'Drill-Through from Category page':'Filtered by '+state.slicer+' slicer'} </p>
+      <div class="hero-kpis">
+        <div><div class="hero-kpi-val">${fmt(total)}</div><div class="hero-kpi-lab">Category Sales</div></div>
+        <div><div class="hero-kpi-val">${prods.reduce((a,p)=>a+p.orders,0)}</div><div class="hero-kpi-lab">Orders</div></div>
+        <div><div class="hero-kpi-val">${prods[0]?.product||'—'}</div><div class="hero-kpi-lab">Top Product</div></div>
+      </div>
+    </div>`;
+
+  document.getElementById('detail-product-focus').innerHTML = `
+    <div class="product-focus">
+      <div>
+        <div class="product-focus-label">Viewing Drill-Through for</div>
+        <div class="product-focus-name">${country} › ${region} › ${category}</div>
+      </div>
+      <div style="margin-left:auto;font-size:var(--text-xs);color:var(--color-text-muted)">
+        ${prods.length} products · ${prods.reduce((a,p)=>a+p.orders,0)} orders
+      </div>
+    </div>`;
+
+  const tbody = document.querySelector('#detail-table tbody');
+  tbody.innerHTML = prods.map(p=>`
+    <tr>
+      <td style="font-weight:600">📦 ${p.product}</td>
+      <td style="font-variant-numeric:tabular-nums;font-weight:600">${fmt(p.sales)}</td>
+      <td style="color:var(--color-text-muted)">${p.orders}</td>
+      <td style="color:var(--color-text-muted);font-variant-numeric:tabular-nums">₹${Math.round(p.sales/p.orders).toLocaleString('en-IN')}</td>
+      <td><div class="sales-bar-wrap"><div class="sales-bar" style="width:${Math.round(p.sales/total*100)}%"></div><span class="sales-num">${Math.round(p.sales/total*100)}%</span></div></td>
+    </tr>`).join('');
+  document.querySelector('#detail-table thead').innerHTML = '<tr><th>Product</th><th>Total Sales</th><th>Orders</th><th>Avg/Order</th><th>% Share</th></tr>';
+
+  showPage('detail');
+  setTimeout(()=>{
+    mkBar('chart-detail', prods.map(p=>p.product), prods.map(p=>p.sales));
+    mkDoughnut('chart-detail-pie', prods.map(p=>p.product), prods.map(p=>p.sales));
+  },80);
+}
+
+// ============ THEME ============
+function toggleTheme(){
+  const html = document.documentElement;
+  const curr = html.getAttribute('data-theme');
+  html.setAttribute('data-theme', curr==='dark'?'light':'dark');
+  // Rebuild active charts with new color
+  setTimeout(()=>{
+    const activePage = document.querySelector('.page.active').id;
+    if(activePage==='page-overview') rebuildOverviewCharts();
+    else if(activePage==='page-region') goToRegion(state.country);
+    else if(activePage==='page-category') goToCategory(state.country,state.region);
+    else if(activePage==='page-detail') goToDetail(state.country,state.region,state.category);
+  },50);
+}
+
+// ============ INIT ============
+updateSlicerUI();
+rebuildOverviewCharts();
+</script>
+</body>
+</html>
